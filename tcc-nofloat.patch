@@ -1,0 +1,1148 @@
+--- 1/tcc-0.9.27/i386-gen.c
++++ 2/tcc-0.9.27/i386-gen.c
+@@ -226,6 +226,7 @@
+                 fr = get_reg(RC_INT);
+             load(fr, &v1);
+         }
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+         if ((ft & VT_BTYPE) == VT_FLOAT) {
+             o(0xd9); /* flds */
+             r = 0;
+@@ -235,6 +236,9 @@
+         } else if ((ft & VT_BTYPE) == VT_LDOUBLE) {
+             o(0xdb); /* fldt */
+             r = 5;
++#else
++		if (0) {
++#endif
+         } else if ((ft & VT_TYPE) == VT_BYTE || (ft & VT_TYPE) == VT_BOOL) {
+             o(0xbe0f);   /* movsbl */
+         } else if ((ft & VT_TYPE) == (VT_BYTE | VT_UNSIGNED)) {
+@@ -293,6 +297,7 @@
+     ft &= ~(VT_VOLATILE | VT_CONSTANT);
+     bt = ft & VT_BTYPE;
+     /* XXX: incorrect if float reg to reg */
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     if (bt == VT_FLOAT) {
+         o(0xd9); /* fsts */
+         r = 2;
+@@ -303,6 +308,9 @@
+         o(0xc0d9); /* fld %st(0) */
+         o(0xdb); /* fstpt */
+         r = 7;
++#else
++	if (0) {
++#endif
+     } else {
+         if (bt == VT_SHORT)
+             o(0x66);
+@@ -438,6 +446,7 @@
+             vswap();
+             vstore();
+             args_size += size;
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+         } else if (is_float(vtop->type.t)) {
+             gv(RC_FLOAT); /* only one float register */
+             if ((vtop->type.t & VT_BTYPE) == VT_FLOAT)
+@@ -454,6 +463,7 @@
+             g(0x24);
+             g(0x00);
+             args_size += size;
++#endif
+         } else {
+             /* simple type (currently always same size) */
+             /* XXX: implicit cast ? */
+@@ -891,6 +901,7 @@
+ /* XXX: need to use ST1 too */
+ ST_FUNC void gen_opf(int op)
+ {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     int a, ft, fc, swapped, r;
+ 
+     /* convert constants to memory references */
+@@ -1000,6 +1011,9 @@
+         }
+         vtop--;
+     }
++#else
++	tcc_error("gen_opf not supported (NO_FLOAT_SUPPORTED");
++#endif
+ }
+ 
+ /* convert integers to fp 't' type. Must handle 'int', 'unsigned int'
+@@ -1035,6 +1049,7 @@
+ /* convert fp to int 't' type */
+ ST_FUNC void gen_cvt_ftoi(int t)
+ {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     int bt = vtop->type.t & VT_BTYPE;
+     if (bt == VT_FLOAT)
+         vpush_global_sym(&func_old_type, TOK___fixsfdi);
+@@ -1047,6 +1062,9 @@
+     vpushi(0);
+     vtop->r = REG_IRET;
+     vtop->r2 = REG_LRET;
++#else
++	tcc_error("gen_cvt_ftoi not supported (NO_FLOAT_SUPPORTED)");
++#endif
+ }
+ 
+ /* convert from one floating point type to another */
+--- 1/tcc-0.9.27/lib/libtcc1.c
++++ 2/tcc-0.9.27/lib/libtcc1.c
+@@ -47,7 +47,9 @@
+   DWtype ll;
+ } DWunion;
+ 
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+ typedef long double XFtype;
++#endif
+ #define WORD_SIZE (sizeof (Wtype) * BITS_PER_UNIT)
+ #define HIGH_WORD_COEFF (((UDWtype) 1) << WORD_SIZE)
+ 
+@@ -78,7 +80,9 @@
+ 
+ /* only for x86 */
+ union ldouble_long {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     long double ld;
++#endif
+     struct {
+         unsigned long long lower;
+         unsigned short upper;
+@@ -86,7 +90,9 @@
+ };
+ 
+ union double_long {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     double d;
++#endif
+ #if 1
+     struct {
+         unsigned int lower;
+@@ -102,7 +108,9 @@
+ };
+ 
+ union float_long {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     float f;
++#endif
+     unsigned int l;
+ };
+ 
+@@ -479,6 +487,7 @@
+ }
+ 
+ #endif /* !__x86_64__ */
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+ 
+ /* XXX: fix tcc's code generator to do this instead */
+ float __floatundisf(unsigned long long a)
+@@ -490,8 +499,14 @@
+     if (uu.s.high >= 0) {
+         return (float)uu.ll;
+     } else {
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED
+         r = (XFtype)uu.ll;
+         r += 18446744073709551616.0;
++#else
++		r = (XFtype)0x10000;
++		r = r*r*r*r;
++		r += (XFtype)uu.ll;
++#endif
+         return (float)r;
+     }
+ }
+@@ -505,8 +520,14 @@
+     if (uu.s.high >= 0) {
+         return (double)uu.ll;
+     } else {
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED
+         r = (XFtype)uu.ll;
+         r += 18446744073709551616.0;
++#else
++		r = (XFtype)0x10000;
++		r = r*r*r*r;
++		r += (XFtype)uu.ll;
++#endif
+         return (double)r;
+     }
+ }
+@@ -520,8 +541,14 @@
+     if (uu.s.high >= 0) {
+         return (long double)uu.ll;
+     } else {
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED
+         r = (XFtype)uu.ll;
+         r += 18446744073709551616.0;
++#else
++		r = (XFtype)0x10000;
++		r = r*r*r*r;
++		r += (XFtype)uu.ll;
++#endif
+         return (long double)r;
+     }
+ }
+@@ -620,3 +647,4 @@
+     return s ? ret : -ret;
+ }
+ #endif /* !ARM */
++#endif
+--- 1/tcc-0.9.27/libtcc.c
++++ 2/tcc-0.9.27/libtcc.c
+@@ -1969,12 +1969,21 @@
+         total_time = 1;
+     if (total_bytes < 1)
+         total_bytes = 1;
++#ifndef CONFIG_TCC_NO_FLOAT_NEEDED
+     fprintf(stderr, "* %d idents, %d lines, %d bytes\n"
+                     "* %0.3f s, %u lines/s, %0.1f MB/s\n",
+            tok_ident - TOK_IDENT, total_lines, total_bytes,
+            (double)total_time/1000,
+            (unsigned)total_lines*1000/total_time,
+            (double)total_bytes/1000/total_time);
++#else
++    fprintf(stderr, "* %d idents, %d lines, %d bytes\n"
++                    "* %d ms, %u lines/s, %d MB/s\n",
++           tok_ident - TOK_IDENT, total_lines, total_bytes,
++           total_time,
++           (unsigned)total_lines*1000/total_time,
++           (unsigned)total_bytes/1000/total_time);
++#endif
+ #ifdef MEM_DEBUG
+     fprintf(stderr, "* %d bytes memory used\n", mem_max_size);
+ #endif
+--- 1/tcc-0.9.27/tcccoff.c
++++ 2/tcc-0.9.27/tcccoff.c
+@@ -628,12 +628,16 @@
+ 	    } else {
+ 		// try an put some type info
+ 
++#ifndef TCC_NO_FLOAT_SUPPORTED
+ 		if ((p->st_other & VT_BTYPE) == VT_DOUBLE) {
+ 		    csym.n_type = T_DOUBLE;	// int
+ 		    csym.n_sclass = C_EXT;
+ 		} else if ((p->st_other & VT_BTYPE) == VT_FLOAT) {
+ 		    csym.n_type = T_FLOAT;
+ 		    csym.n_sclass = C_EXT;
++#else
++		if (0) {
++#endif
+ 		} else if ((p->st_other & VT_BTYPE) == VT_INT) {
+ 		    csym.n_type = T_INT;	// int
+ 		    csym.n_sclass = C_EXT;
+--- 1/tcc-0.9.27/tccgen.c
++++ 2/tcc-0.9.27/tccgen.c
+@@ -101,11 +101,17 @@
+ 
+ ST_INLN int is_float(int t)
+ {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     int bt;
+     bt = t & VT_BTYPE;
+     return bt == VT_LDOUBLE || bt == VT_DOUBLE || bt == VT_FLOAT || bt == VT_QFLOAT;
++#else
++	return 0;
++#endif
+ }
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED)
++
+ /* we use our own 'finite' function to avoid potential problems with
+    non standard math libs */
+ /* XXX: endianness dependent */
+@@ -115,6 +121,7 @@
+     memcpy(p, &d, sizeof(double));
+     return ((unsigned)((p[1] | 0x800fffff) + 1)) >> 31;
+ }
++#endif
+ 
+ /* compiling intel long double natively */
+ #if (defined __i386__ || defined __x86_64__) \
+@@ -2013,13 +2020,19 @@
+ /* generate a floating point operation with constant propagation */
+ static void gen_opif(int op)
+ {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     int c1, c2;
+     SValue *v1, *v2;
+ #if defined _MSC_VER && defined _AMD64_
+     /* avoid bad optimization with f1 -= f2 for f1:-0.0, f2:0.0 */
+     volatile
+ #endif
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED
+     long double f1, f2;
++#endif
++#ifdef CONFIG_TCC_NO_FLOAT_LITERALS_NEEDED
++	int zero = 0;
++#endif
+ 
+     v1 = vtop - 1;
+     v2 = vtop;
+@@ -2027,6 +2040,7 @@
+     c1 = (v1->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST;
+     c2 = (v2->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST;
+     if (c1 && c2) {
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED
+         if (v1->type.t == VT_FLOAT) {
+             f1 = v1->c.f;
+             f2 = v2->c.f;
+@@ -2048,7 +2062,11 @@
+         case '-': f1 -= f2; break;
+         case '*': f1 *= f2; break;
+         case '/': 
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_NEEDED
+             if (f2 == 0.0) {
++#else
++            if (f2 == (long double)zero) {
++#endif
+                 if (const_wanted)
+                     tcc_error("division by zero in constant");
+                 goto general_case;
+@@ -2068,10 +2086,16 @@
+             v1->c.ld = f1;
+         }
+         vtop--;
++#else
++		tcc_error("internal error: where do the float constants come from?");
++#endif
+     } else {
+     general_case:
+         gen_opf(op);
+     }
++#else
++	tcc_error("gen_opf not supported (NO_FLOAT_SUPPORTED");
++#endif
+ }
+ 
+ static int pointed_size(CType *type)
+@@ -2270,6 +2294,7 @@
+             /* put again type if gen_opic() swaped operands */
+             vtop->type = type1;
+         }
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     } else if (is_float(bt1) || is_float(bt2)) {
+         /* compute bigger type and do implicit casts */
+         if (bt1 == VT_LDOUBLE || bt2 == VT_LDOUBLE) {
+@@ -2284,6 +2309,7 @@
+             (op < TOK_ULT || op > TOK_GT))
+             tcc_error("invalid operands for binary operation");
+         goto std_op;
++#endif
+     } else if (op == TOK_SHR || op == TOK_SAR || op == TOK_SHL) {
+         t = bt1 == VT_LLONG ? VT_LLONG : VT_INT;
+         if ((t1 & (VT_BTYPE | VT_UNSIGNED | VT_BITFIELD)) == (t | VT_UNSIGNED))
+@@ -2358,6 +2384,7 @@
+ /* generic itof for unsigned long long case */
+ static void gen_cvt_itof1(int t)
+ {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+ #ifdef TCC_TARGET_ARM64
+     gen_cvt_itof(t);
+ #else
+@@ -2380,12 +2407,16 @@
+         gen_cvt_itof(t);
+     }
+ #endif
++#else
++	tcc_error("gen_opf not supported (NO_FLOAT_SUPPORTED");
++#endif
+ }
+ #endif
+ 
+ /* generic ftoi for unsigned long long case */
+ static void gen_cvt_ftoi1(int t)
+ {
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+ #ifdef TCC_TARGET_ARM64
+     gen_cvt_ftoi(t);
+ #else
+@@ -2411,6 +2442,9 @@
+         gen_cvt_ftoi(t);
+     }
+ #endif
++#else
++	tcc_error("gen_opf not supported (NO_FLOAT_SUPPORTED");
++#endif
+ }
+ 
+ /* force char or short cast */
+@@ -2487,7 +2521,8 @@
+         if (c) {
+             /* constant case: we can do it now */
+             /* XXX: in ISOC, cannot do it if error in convert */
+-            if (sbt == VT_FLOAT)
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED)
++    		if (sbt == VT_FLOAT)
+                 vtop->c.ld = vtop->c.f;
+             else if (sbt == VT_DOUBLE)
+                 vtop->c.ld = vtop->c.d;
+@@ -2516,6 +2551,11 @@
+             } else {
+                 if(sf)
+                     vtop->c.i = vtop->c.ld;
++#else
++	    if (1) {
++                if(0)
++                   ;
++#endif
+                 else if (sbt == (VT_LLONG|VT_UNSIGNED))
+                     ;
+                 else if (sbt & VT_UNSIGNED)
+@@ -2550,6 +2590,7 @@
+             vtop->c.i = 1;
+         } else {
+             /* non constant case: generate code */
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+             if (sf && df) {
+                 /* convert from fp to fp */
+                 gen_cvt_ftof(dbt);
+@@ -2574,6 +2615,9 @@
+                         gen_cast(type);
+                     }
+                 }
++#else
++			if (0) {
++#endif
+ #if PTR_SIZE == 4
+             } else if ((dbt & VT_BTYPE) == VT_LLONG) {
+                 if ((sbt & VT_BTYPE) != VT_LLONG) {
+@@ -2687,7 +2731,11 @@
+     } else if (bt == VT_LDOUBLE) {
+         *a = LDOUBLE_ALIGN;
+         return LDOUBLE_SIZE;
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     } else if (bt == VT_DOUBLE || bt == VT_LLONG) {
++#else
++    } else if (bt == VT_LLONG) {
++#endif
+ #ifdef TCC_TARGET_I386
+ #ifdef TCC_TARGET_PE
+         *a = 8;
+@@ -2704,7 +2752,11 @@
+         *a = 8;
+ #endif
+         return 8;
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     } else if (bt == VT_INT || bt == VT_FLOAT) {
++#else
++    } else if (bt == VT_INT) {
++#endif	
+         *a = 4;
+         return 4;
+     } else if (bt == VT_SHORT) {
+@@ -2908,6 +2960,7 @@
+             goto add_tstr;
+         tstr = "enum ";
+         goto tstruct;
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     case VT_FLOAT:
+         tstr = "float";
+         goto add_tstr;
+@@ -2916,6 +2969,7 @@
+         goto add_tstr;
+     case VT_LDOUBLE:
+         tstr = "long double";
++#endif
+     add_tstr:
+         pstrcat(buf, buf_size, tstr);
+         break;
+@@ -4047,8 +4101,12 @@
+             u = VT_INT;
+             goto basic_type;
+         case TOK_LONG:
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+             if ((t & VT_BTYPE) == VT_DOUBLE) {
+                 t = (t & ~(VT_BTYPE|VT_LONG)) | VT_LDOUBLE;
++#else
++			if (0) {
++#endif
+             } else if ((t & (VT_BTYPE|VT_LONG)) == VT_LONG) {
+                 t = (t & ~(VT_BTYPE|VT_LONG)) | VT_LLONG;
+             } else {
+@@ -4067,6 +4125,7 @@
+         case TOK_BOOL:
+             u = VT_BOOL;
+             goto basic_type;
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+         case TOK_FLOAT:
+             u = VT_FLOAT;
+             goto basic_type;
+@@ -4079,6 +4138,7 @@
+             }
+             next();
+             break;
++#endif
+         case TOK_ENUM:
+             struct_decl(&type1, VT_ENUM);
+         basic_type2:
+@@ -4517,8 +4577,12 @@
+     if (func_type == FUNC_OLD ||
+         (func_type == FUNC_ELLIPSIS && arg == NULL)) {
+         /* default casting : only need to convert float to double */
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+         if ((vtop->type.t & VT_BTYPE) == VT_FLOAT) {
+             gen_cast_s(VT_DOUBLE);
++#else
++		if (0) {
++#endif
+         } else if (vtop->type.t & VT_BITFIELD) {
+             type.t = vtop->type.t & (VT_BTYPE | VT_UNSIGNED);
+ 	    type.ref = vtop->type.ref;
+@@ -4630,6 +4694,7 @@
+     case TOK_CULLONG:
+         t = VT_LLONG | VT_UNSIGNED;
+ 	goto push_tokc;
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     case TOK_CFLOAT:
+         t = VT_FLOAT;
+ 	goto push_tokc;
+@@ -4639,6 +4704,7 @@
+     case TOK_CLDOUBLE:
+         t = VT_LDOUBLE;
+ 	goto push_tokc;
++#endif
+     case TOK_CLONG:
+         t = (LONG_SIZE == 8 ? VT_LLONG : VT_INT) | VT_LONG;
+ 	goto push_tokc;
+@@ -4950,6 +5016,10 @@
+         next();
+         unary();
+         t = vtop->type.t & VT_BTYPE;
++	// we can skip the next part if no floats may be needed
++	// as it will only result in a slight inaccuracy for the
++	// -0.0 case.
++#if !defined(CONFIG_TCC_NO_FLOAT_NEEDED) && !defined(CONFIG_TCC_NO_FLOAT_LITERALS_NEEDED)
+ 	if (is_float(t)) {
+             /* In IEEE negate(x) isn't subtract(0,x), but rather
+ 	       subtract(-0, x).  */
+@@ -4961,6 +5031,7 @@
+ 	    else
+ 	        vtop->c.ld = -1.0 * 0.0;
+ 	} else
++#endif
+ 	    vpushi(0);
+ 	vswap();
+ 	gen_op('-');
+@@ -5049,6 +5120,7 @@
+         next();
+ 	break;
+     }
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+     // special qnan , snan and infinity values
+     case TOK___NAN__:
+         vpush64(VT_DOUBLE, 0x7ff8000000000000ULL);
+@@ -5062,6 +5134,7 @@
+         vpush64(VT_DOUBLE, 0x7ff0000000000000ULL);
+         next();
+         break;
++#endif
+ 
+     default:
+     tok_identifier:
+@@ -5544,6 +5617,7 @@
+             type.ref = NULL;
+ 
+             /* cast operands to correct type according to ISOC rules */
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+             if (is_float(bt1) || is_float(bt2)) {
+                 if (bt1 == VT_LDOUBLE || bt2 == VT_LDOUBLE) {
+                     type.t = VT_LDOUBLE;
+@@ -5553,6 +5627,9 @@
+                 } else {
+                     type.t = VT_FLOAT;
+                 }
++#else
++			if (0) {
++#endif
+             } else if (bt1 == VT_LLONG || bt2 == VT_LLONG) {
+                 /* cast to biggest op */
+                 type.t = VT_LLONG | VT_LONG;
+@@ -6443,6 +6520,9 @@
+     int bt;
+     void *ptr;
+     CType dtype;
++#ifdef CONFIG_TCC_NO_FLOAT_LITERALS_NEEDED
++	int zero = 0;
++#endif
+ 
+     dtype = *type;
+     dtype.t &= ~VT_CONSTANT; /* need to do that to avoid false warning */
+@@ -6554,6 +6634,7 @@
+ 	    case VT_SHORT:
+ 		*(short *)ptr |= vtop->c.i;
+ 		break;
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED)
+ 	    case VT_FLOAT:
+ 		*(float*)ptr = vtop->c.f;
+ 		break;
+@@ -6568,7 +6649,11 @@
+                 else if (sizeof (long double) == sizeof (double))
+                     __asm__("fldl %1\nfstpt %0\n" : "=m" (*ptr) : "m" (vtop->c.ld));
+ #endif
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_NEEDED
+                 else if (vtop->c.ld == 0.0)
++#else
++                else if (vtop->c.ld == (long double) zero)
++#endif
+                     ;
+                 else
+ #endif
+@@ -6579,6 +6664,7 @@
+                 else
+                     tcc_error("can't cross compile long double constants");
+ 		break;
++#endif
+ #if PTR_SIZE != 8
+ 	    case VT_LLONG:
+ 		*(long long *)ptr |= vtop->c.i;
+--- 1/tcc-0.9.27/tcc.h
++++ 2/tcc-0.9.27/tcc.h
+@@ -41,9 +41,11 @@
+ #  include <dlfcn.h>
+ # endif
+ /* XXX: need to define this to use them in non ISOC99 context */
++#ifndef CONFIG_TCC_NO_FLOAT_NEEDED
+ extern float strtof (const char *__nptr, char **__endptr);
+ extern long double strtold (const char *__nptr, char **__endptr);
+ #endif
++#endif
+ 
+ #ifdef _WIN32
+ # include <windows.h>
+@@ -409,9 +411,11 @@
+ 
+ /* constant value */
+ typedef union CValue {
++#ifndef CONFIG_TCC_NO_FLOAT_NEEDED
+     long double ld;
+     double d;
+     float f;
++#endif
+     uint64_t i;
+     struct {
+         int size;
+@@ -859,8 +863,10 @@
+ #define VT_PTR              5  /* pointer */
+ #define VT_FUNC             6  /* function type */
+ #define VT_STRUCT           7  /* struct/union definition */
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
+ #define VT_FLOAT            8  /* IEEE float */
+ #define VT_DOUBLE           9  /* IEEE double */
++#endif
+ #define VT_LDOUBLE         10  /* IEEE long double */
+ #define VT_BOOL            11  /* ISOC99 boolean type */
+ #define VT_QLONG           13  /* 128-bit integer. Only used for x86-64 ABI */
+@@ -1304,9 +1310,11 @@
+ ST_FUNC void free_inline_functions(TCCState *s);
+ ST_FUNC void check_vstack(void);
+ 
++#ifndef CONFIG_TCC_NO_FLOAT_NEEDED
+ ST_INLN int is_float(int t);
+ ST_FUNC int ieee_finite(double d);
+ ST_FUNC void test_lvalue(void);
++#endif
+ ST_FUNC void vpushi(int v);
+ ST_FUNC ElfSym *elfsym(Sym *);
+ ST_FUNC void update_storage(Sym *sym);
+--- 1/tcc-0.9.27/tccpp.c
++++ 2/tcc-0.9.27/tccpp.c
+@@ -2262,7 +2262,15 @@
+     int b, t, shift, frac_bits, s, exp_val, ch;
+     char *q;
+     unsigned int bn[BN_SIZE];
++#ifndef CONFIG_TCC_NO_FLOAT_NEEDED
+     double d;
++#else
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED
++#error Float literal support requires float support in compiling compiler
++#endif
++#endif
++#endif
+ 
+     /* number */
+     q = token_buf;
+@@ -2272,7 +2280,11 @@
+     *q++ = t;
+     b = 10;
+     if (t == '.') {
+-        goto float_frac_parse;
++#ifndef CONFIG_TCC_NO_FLOAT_SUPPORTED
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED
++          goto float_frac_parse;
++#endif
++#endif
+     } else if (t == '0') {
+         if (ch == 'x' || ch == 'X') {
+             q--;
+@@ -2304,6 +2316,7 @@
+         *q++ = ch;
+         ch = *p++;
+     }
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED)
+     if (ch == '.' ||
+         ((ch == 'e' || ch == 'E') && b == 10) ||
+         ((ch == 'p' || ch == 'P') && (b == 16 || b == 2))) {
+@@ -2375,7 +2388,12 @@
+             
+             /* now we can generate the number */
+             /* XXX: should patch directly float number */
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_NEEDED
+             d = (double)bn[1] * 4294967296.0 + (double)bn[0];
++#else
++			t = 0x10000;
++            d = (double)bn[1] * (double)t * (double)t + (double)bn[0];
++#endif
+             d = ldexp(d, exp_val - frac_bits);
+             t = toup(ch);
+             if (t == 'F') {
+@@ -2454,6 +2472,9 @@
+             }
+         }
+     } else {
++#else
++    if (1) {
++#endif
+         unsigned long long n, n1;
+         int lcount, ucount, ov = 0;
+         const char *p1;
+--- 1/tcc-0.9.27/tcctok.h
++++ 2/tcc-0.9.27/tcctok.h
+@@ -39,8 +39,10 @@
+ 
+      DEF(TOK_GENERIC, "_Generic")
+ 
++#ifndef TCC_NO_FLOAT_SUPPORTED
+      DEF(TOK_FLOAT, "float")
+      DEF(TOK_DOUBLE, "double")
++#endif
+      DEF(TOK_BOOL, "_Bool")
+      DEF(TOK_SHORT, "short")
+      DEF(TOK_STRUCT, "struct")
+--- 1/mes-0.26/include/math.h
++++ 2/mes-0.26/include/math.h
+@@ -25,6 +25,7 @@
+ #include_next <math.h>
+ #else // ! SYSTEM_LIBC
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double atan2 (double y, double x);
+ double ceil (double x);
+ double cos (double x);
+@@ -37,6 +38,7 @@
+ double pow (double base, double power);
+ double sin (double x);
+ double sqrt (double x);
++#endif
+ 
+ #endif // ! SYSTEM_LIBC
+ 
+--- 1/mes-0.26/include/mes/lib.h
++++ 2/mes-0.26/include/mes/lib.h
+@@ -83,8 +83,10 @@
+ 
+ #if !__M2__
+ extern void (*__call_at_exit) (void);
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double abtod (char const **p, int base);
+ char *dtoab (double number, int base, int signed_p);
++#endif
+ char *ultoa (unsigned long number);
+ unsigned long __mesabi_umod (unsigned long a, unsigned long b);
+ unsigned long __mesabi_udiv (unsigned long a, unsigned long b);
+--- 1/mes-0.26/include/stddef.h
++++ 2/mes-0.26/include/stddef.h
+@@ -40,7 +40,11 @@
+ 
+ /* Note: on banana gcc, max_align_t is 16 Byte big instead! */
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ typedef double max_align_t;
++#else
++typedef long long max_align_t;
++#endif
+ 
+ #endif // ! SYSTEM_LIBC
+ 
+--- 1/mes-0.26/include/stdlib.h
++++ 2/mes-0.26/include/stdlib.h
+@@ -37,7 +37,9 @@
+ #include <alloca.h>
+ 
+ void abort (void);
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double atof (char const *s);
++#endif
+ int atoi (char const *s);
+ int atexit (void (*function) (void));
+ void *calloc (size_t nmemb, size_t size);
+@@ -51,9 +53,11 @@
+ void qsort (void *base, size_t nmemb, size_t size, int (*compar) (void const *, void const *));
+ int rand (void);
+ void *realloc (void *p, size_t size);
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double strtod (char const *string, char **tailptr);
+ float strtof (char const *string, char **tailptr);
+ long double strtold (char const *string, char **tailptr);
++#endif
+ long strtol (char const *string, char **tailptr, int base);
+ long long strtoll (char const *string, char **tailptr, int base);
+ unsigned long strtoul (char const *string, char **tailptr, int base);
+--- 1/mes-0.26/lib/math/ceil.c
++++ 2/mes-0.26/lib/math/ceil.c
+@@ -20,10 +20,17 @@
+ 
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ ceil (double number)
+ {
++#ifndef CONFIG_TCC_NO_FLOAT_LITERALS_SUPPORTED  
+   long i = number + 0.9999;
++#else
++  int n9999 = 9999, n10000 = 10000;
++  long i = number + (float)n9999/(float)n10000;
++#endif
+   number = i;
+   return number;
+ }
++#endif
+--- 1/mes-0.26/lib/math/fabs.c
++++ 2/mes-0.26/lib/math/fabs.c
+@@ -20,6 +20,7 @@
+ 
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ fabs (double number)
+ {
+@@ -27,3 +28,4 @@
+     return -number;
+   return number;
+ }
++#endif
+--- 1/mes-0.26/lib/math/floor.c
++++ 2/mes-0.26/lib/math/floor.c
+@@ -20,6 +20,7 @@
+ 
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ floor (double number)
+ {
+@@ -27,3 +28,4 @@
+   number = i;
+   return number;
+ }
++#endif
+--- 1/mes-0.26/lib/mes/abtod.c
++++ 2/mes-0.26/lib/mes/abtod.c
+@@ -20,6 +20,7 @@
+ 
+ #include <mes/lib.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ abtod (char const **p, int base)
+ {
+@@ -51,3 +52,4 @@
+   *p = s;
+   return sign_p ? -d : d;
+ }
++#endif
+--- 1/mes-0.26/lib/mes/dtoab.c
++++ 2/mes-0.26/lib/mes/dtoab.c
+@@ -22,6 +22,7 @@
+ #include <limits.h>
+ #include <string.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ char *
+ dtoab (double d, int base, int signed_p)
+ {
+@@ -44,3 +45,4 @@
+     }
+   return dtoa_buf;
+ }
++#endif
+--- 1/mes-0.26/lib/stdio/vfprintf.c
++++ 2/mes-0.26/lib/stdio/vfprintf.c
+@@ -187,6 +187,7 @@
+                 }
+               break;
+             }
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)			
+           case 'f':
+           case 'e':
+           case 'E':
+@@ -231,6 +232,7 @@
+                 }
+               break;
+             }
++#endif
+           case 'n':
+             {
+               int *n = va_arg (ap, int *);
+--- 1/mes-0.26/lib/stdio/vfscanf.c
++++ 2/mes-0.26/lib/stdio/vfscanf.c
+@@ -81,6 +81,7 @@
+               count++;
+               break;
+             }
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+           case 'e':
+           case 'f':
+           case 'g':
+@@ -107,6 +108,7 @@
+               count++;
+               break;
+             }
++#endif
+           default:
+             {
+               eputs ("vsscanf: not supported: %:");
+--- 1/mes-0.26/lib/stdio/vsnprintf.c
++++ 2/mes-0.26/lib/stdio/vsnprintf.c
+@@ -203,6 +203,7 @@
+                 }
+               break;
+             }
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)			
+           case 'f':
+           case 'e':
+           case 'E':
+@@ -252,6 +253,7 @@
+                 }
+               break;
+             }
++#endif
+           case 'n':
+             {
+               int *n = va_arg (ap, int *);
+--- 1/mes-0.26/lib/stdio/vsscanf.c
++++ 2/mes-0.26/lib/stdio/vsscanf.c
+@@ -66,6 +66,7 @@
+               count++;
+               break;
+             }
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+           case 'e':
+           case 'f':
+           case 'g':
+@@ -77,6 +78,7 @@
+               count++;
+               break;
+             }
++#endif
+           default:
+             {
+               eputs ("vsscanf: not supported: %:");
+--- 1/mes-0.26/lib/stdlib/atof.c
++++ 2/mes-0.26/lib/stdlib/atof.c
+@@ -20,9 +20,11 @@
+ 
+ #include <mes/lib.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ atof (char const *string)
+ {
+   char const *p = string;
+   return abtod (&p, 0);
+ }
++#endif
+--- 1/mes-0.26/lib/stdlib/strtod.c
++++ 2/mes-0.26/lib/stdlib/strtod.c
+@@ -22,6 +22,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ strtod (char const *string, char **tailptr)
+ {
+@@ -39,3 +40,4 @@
+   char **p = (char **) &string;
+   return abtod ((char const **) p, base);
+ }
++#endif
+--- 1/mes-0.26/lib/stdlib/strtof.c
++++ 2/mes-0.26/lib/stdlib/strtof.c
+@@ -20,8 +20,10 @@
+ 
+ #include <stdlib.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ float
+ strtof (char const *string, char **tailptr)
+ {
+   return strtod (string, tailptr);
+ }
++#endif
+--- 1/mes-0.26/lib/stdlib/strtold.c
++++ 2/mes-0.26/lib/stdlib/strtold.c
+@@ -20,8 +20,10 @@
+ 
+ #include <stdlib.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ long double
+ strtold (char const *string, char **tailptr)
+ {
+   return strtod (string, tailptr);
+ }
++#endif
+--- 1/mes-0.26/lib/stub/atan2.c
++++ 2/mes-0.26/lib/stub/atan2.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ atan2 (double x, double y)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/cos.c
++++ 2/mes-0.26/lib/stub/cos.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ cos (double x)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/exp.c
++++ 2/mes-0.26/lib/stub/exp.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ exp (double x)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/frexp.c
++++ 2/mes-0.26/lib/stub/frexp.c
+@@ -20,6 +20,7 @@
+ 
+ #include <mes/lib.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ frexp (int x)
+ {
+@@ -29,3 +30,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/ldexp.c
++++ 2/mes-0.26/lib/stub/ldexp.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ ldexp (double value, int exponent)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/log.c
++++ 2/mes-0.26/lib/stub/log.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ log (double x)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/modf.c
++++ 2/mes-0.26/lib/stub/modf.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ modf (double value, double *integer_part)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/pow.c
++++ 2/mes-0.26/lib/stub/pow.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ pow (double base, double power)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/sin.c
++++ 2/mes-0.26/lib/stub/sin.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ sin (double x)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
+--- 1/mes-0.26/lib/stub/sqrt.c
++++ 2/mes-0.26/lib/stub/sqrt.c
+@@ -21,6 +21,7 @@
+ #include <mes/lib.h>
+ #include <math.h>
+ 
++#if !defined(CONFIG_TCC_NO_FLOAT_SUPPORTED) && !defined(CONFIG_TCC_NO_FLOAT_HEADERS)
+ double
+ sqrt (double x)
+ {
+@@ -30,3 +31,4 @@
+   stub = 1;
+   return 0;
+ }
++#endif
